@@ -11,9 +11,11 @@ extends PreviewMesh
 
 const SETTING_3D_PREVIEW_GEN_MESH : String = "ui_3d_preview_generated_mesh"
 
-static var shader : MMComputeShader = MMComputeShader.new()
-static var shader_string : String = ""
-static var shader_size : int = 0
+# Кэш принадлежит конкретной сетке. Со статическими полями при первом
+# импорте в Godot 4.7.2 часть ресурсов редактора остаётся в памяти.
+var shader : MMComputeShader = MMComputeShader.new()
+var shader_string : String = ""
+var shader_size : int = 0
 
 
 func _ready():
