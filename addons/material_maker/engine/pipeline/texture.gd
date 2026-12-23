@@ -3,6 +3,7 @@ class_name MMTexture
 
 
 var rd : RenderingDevice
+var device_resources : MMDeviceResources
 var rid : RID
 var texture_size : Vector2i
 var texture_format : RenderingDevice.DataFormat
@@ -15,14 +16,8 @@ func _init() -> void:
 	texture = ImageTexture.new()
 
 func _notification(what : int) -> void:
-	match what:
-		NOTIFICATION_PREDELETE:
-			if mm_renderer:
-				await mm_renderer.thread_run(in_thread_free_rid, [rid, rd])
-
-static func in_thread_free_rid(texture_rid, rendering_device):
-	if texture_rid.is_valid():
-		rendering_device.free_rid(texture_rid)
+	if what == NOTIFICATION_PREDELETE and rid.is_valid():
+		device_resources.retire(rid)
 
 func get_texture_rid(target_rd : RenderingDevice) -> RID:
 	if ! rid.is_valid():
@@ -39,6 +34,8 @@ func get_texture_rid(target_rd : RenderingDevice) -> RID:
 		var view : RDTextureView = RDTextureView.new()
 		rd = target_rd
 		rid = rd.texture_create(fmt, view, [ image.get_data() ])
+		device_resources = mm_renderer.device_resources
+		device_resources.track(rid)
 	else:
 		assert(target_rd == rd)
 	return rid
@@ -48,9 +45,13 @@ func set_texture_rid(new_rid : RID, size : Vector2i, format : RenderingDevice.Da
 		texture_needs_update = true
 		return
 	if rid.is_valid():
-		rd.free_rid(rid)
+		# При запекании карт одна задача может последовательно заменить много текстур.
+		device_resources.retire(rid)
+		device_resources.collect(rd)
 	rd = new_rd
 	rid = new_rid
+	device_resources = mm_renderer.device_resources
+	device_resources.track(rid)
 	texture_size = size
 	texture_format = format
 	texture_needs_update = true
@@ -110,7 +111,7 @@ func set_texture(new_texture : ImageTexture) -> void:
 				texture_format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 		texture_size = image.get_size()
 	if rid.is_valid():
-		rd.free_rid(rid)
+		device_resources.retire(rid)
 	rid = RID()
 
 func get_width() -> int:

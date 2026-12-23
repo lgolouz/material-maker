@@ -5,21 +5,18 @@ class FlexNode:
 	extends RefCounted
 	var type : String
 	var parent : WeakRef
-	var flexible_layout : FlexLayout
+	# Раскладка уже владеет деревом через top. Обратная ссылка не должна удерживать её.
+	var _layout_ref : WeakRef
+	var flexible_layout : FlexLayout:
+		get:
+			return _layout_ref.get_ref() as FlexLayout
 	var rect : Rect2 = Rect2(0, 0, 1000, 1000)
 	
 	func _init(p : FlexNode = null, fl : FlexLayout = null, t = "FlexNode"):
 		assert(fl != null)
 		type = t
 		parent = weakref(p)
-		flexible_layout = fl
-	
-	func _notification(what):
-		if what == NOTIFICATION_PREDELETE:
-			print("removing %s (%s)!" % [ self, type ])
-			return
-			if parent.get_ref() != null:
-				parent.get_ref().replace(self, null)
+		_layout_ref = weakref(fl)
 	
 	func get_minimum_size() -> Vector2i:
 		assert(false)

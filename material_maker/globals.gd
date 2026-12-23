@@ -245,4 +245,4 @@ func ui_scale_factor() -> float:
 	return get_tree().root.content_scale_factor
 
 func is_custom_theme() -> bool:
-	return config.get_value("window", "theme") == "custom"
+	return config.get_value("window", "theme", "default dark") == "custom"

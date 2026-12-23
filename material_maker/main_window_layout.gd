@@ -47,6 +47,14 @@ var previous_layout : Dictionary
 func _ready() -> void:
 	previous_width = size.x
 
+func _notification(what : int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# Скрытые панели сохраняются для смены режима, но у них нет родителя,
+		# который освободил бы их вместе с окном.
+		for panel in panels.values():
+			if is_instance_valid(panel) and panel.get_parent() == null:
+				panel.free()
+
 func toggle_side_panels() -> void:
 	if not previous_layout.is_empty():
 		$FlexibleLayout.init(previous_layout)

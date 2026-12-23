@@ -7,7 +7,7 @@ var ignore_parameter_change = ""
 var output_count = 0
 
 var preview : ColorRect
-var preview_timer : Timer = Timer.new()
+var preview_timer : Timer
 var generic_button : TextureButton
 
 ## Metadata references for remote-annotated controls
@@ -24,11 +24,9 @@ func _ready() -> void:
 	
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
-		if is_instance_valid(preview_timer):
-			preview_timer.stop()
-			preview_timer.queue_free()
-		if is_instance_valid(preview):
-			preview.queue_free()
+		# Скрытый предпросмотр отсоединён от узла графа, но по-прежнему владеет таймером.
+		if is_instance_valid(preview) and preview.get_parent() == null:
+			preview.free()
 
 func init_buttons():
 	super.init_buttons()
@@ -383,13 +381,13 @@ func restore_preview_widget() -> void:
 		if preview == null:
 			preview = preload("res://material_maker/panels/preview_2d/preview_2d_node.tscn").instantiate()
 			preview.shader_context_defs = get_parent().shader_context_defs
+			# В унаследованной сцене скрипт узла может смениться до первого показа.
+			preview_timer = Timer.new()
 			preview_timer.one_shot = true
 			preview_timer.connect("timeout", Callable(self, "do_update_preview"))
-		if preview_timer.get_parent():
-			preview_timer.get_parent().remove_child(preview_timer)
+			preview.add_child(preview_timer)
 		if preview.get_parent():
 			preview.get_parent().remove_child(preview)
-		preview.add_child(preview_timer)
 		var _child_count = get_child_count()
 		#var preview_parent = get_child(child_count-1)
 		#while preview_parent is Container:
@@ -416,7 +414,7 @@ func update_preview() -> void:
 		return
 	if preview and not preview.is_inside_tree():
 		restore_preview_widget()
-	if preview_timer.is_inside_tree():
+	if preview_timer != null and preview_timer.is_inside_tree():
 		preview_timer.start(0.2)
 
 func do_update_preview() -> void:

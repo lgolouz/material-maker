@@ -1,4 +1,4 @@
-extends Object
+extends RefCounted
 
 func on_error(shader : String, error_message : String) -> void:
 	var error_list = error_message.split("\n")
