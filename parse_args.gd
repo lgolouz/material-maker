@@ -93,12 +93,24 @@ func export_files(files, output_dir, target, target_file, image_size) -> void:
 			gen.queue_free()
 	if not export_list.is_empty():
 		print(",\n".join(export_list))
+	await mm_renderer.stop_rendering_thread()
 	get_tree().quit()
 
 func _ready():
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	var args : PackedStringArray = OS.get_cmdline_args()
-	if ("--export" in args) or ("--export-material" in args):
+	var exporting := ("--export" in args) or ("--export-material" in args)
+	# Узлы буферов компилируют шейдеры уже в _ready() при добавлении графа.
+	if not await mm_renderer.wait_for_rendering_device():
+		var message := "Could not create a local RenderingDevice. Check the graphics driver and rendering backend."
+		printerr(message)
+		if not exporting and DisplayServer.get_name() != "headless":
+			OS.alert(message, "Material Maker")
+		await mm_renderer.stop_rendering_thread()
+		get_tree().quit(1)
+		return
+	print_verbose("Material Maker: local RenderingDevice ready")
+	if exporting:
 		print("Exporting...")
 		var image_size : int = 2048
 		var dir : DirAccess = DirAccess.open(".")

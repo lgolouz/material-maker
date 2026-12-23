@@ -20,6 +20,9 @@ var shader_error_handler
 
 signal free_renderer()
 signal free_rendering_device
+signal rendering_device_initialization_finished
+
+var rendering_device_pending : bool = true
 
 
 func _ready() -> void:
@@ -30,7 +33,15 @@ func _ready() -> void:
 		var renderer = preload("res://addons/material_maker/engine/renderer.tscn").instantiate()
 		add_child(renderer)
 		free_renderers.append(renderer)
-	initialize_rendering_thread()
+	await initialize_rendering_thread()
+	rendering_device_pending = false
+	rendering_device_initialization_finished.emit()
+
+func wait_for_rendering_device() -> bool:
+	# При синхронном запуске сигнал уже мог пройти до загрузки основной сцены.
+	if rendering_device_pending:
+		await rendering_device_initialization_finished
+	return rendering_device != null
 	
 # Global parameters
 
@@ -174,13 +185,17 @@ func initialize_rendering_thread():
 		rendering_thread = Thread.new()
 		rendering_mutex = Mutex.new()
 		rendering_semaphore = Semaphore.new()
-		rendering_thread.start(self.thread_loop, 2)
-		thread_run(self.create_rendering_device)
+		var error := rendering_thread.start(self.thread_loop, Thread.PRIORITY_HIGH)
+		if error != OK:
+			rendering_thread = null
+			printerr("Could not start rendering thread: ", error_string(error))
+			return
+		await thread_run(self.create_rendering_device)
 	else:
 		create_rendering_device()
 
 func stop_rendering_thread():
-	if render_in_separate_thread:
+	if rendering_thread != null:
 		await thread_run(destroy_rendering_device, [])
 		await thread_run(destroy_rendering_device, [], true)
 		rendering_thread.wait_to_finish()
