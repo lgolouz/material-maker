@@ -2,8 +2,6 @@ class_name MMRenderingPipeline
 extends MMPipeline
 
 
-var shader : RID = RID()
-
 var index_count : int = 0
 
 
@@ -44,6 +42,8 @@ func in_thread_render(size : Vector2i, texture_type : int, target_texture : MMTe
 		depth_texture_id = RID()
 	var framebuffer : RID = create_framebuffer(rd, target_texture_id, depth_texture_id)
 	rids.add(framebuffer, "framebuffer")
+	if depth_texture_id.is_valid():
+		rids.add(depth_texture_id, "depth_texture")
 
 	var blend : RDPipelineColorBlendState = RDPipelineColorBlendState.new()
 	blend.attachments.push_back(RDPipelineColorBlendStateAttachment.new())

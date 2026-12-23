@@ -85,6 +85,22 @@ var time_current_time : int = 0
 
 var output_parameters : Dictionary
 
+var device_resources : MMDeviceResources
+var shader : RID:
+	set(value):
+		if shader == value:
+			return
+		if shader.is_valid():
+			device_resources.retire(shader)
+		shader = value
+		if shader.is_valid():
+			device_resources = mm_renderer.device_resources
+			device_resources.track(shader)
+
+func _notification(what : int) -> void:
+	if what == NOTIFICATION_PREDELETE and shader.is_valid():
+		device_resources.retire(shader)
+
 func time(desc : String = ""):
 	return
 	if time_current_desc != "":

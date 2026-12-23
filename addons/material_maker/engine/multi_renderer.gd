@@ -130,6 +130,7 @@ var rendering_return_value
 var rendering_thread_running : bool
 var rendering_thread_working : bool = false
 var rendering_device : RenderingDevice
+var device_resources := MMDeviceResources.new()
 var rendering_device_user = null
 
 func thread_loop():
@@ -141,44 +142,57 @@ func thread_loop():
 			rendering_mutex.unlock()
 			break
 		var rv = rendering_callable.callv(rendering_parameters)
+		if rendering_device != null:
+			device_resources.collect(rendering_device)
 		rendering_return_value = rv
 		rendering_thread_running = false
 		rendering_mutex.unlock()
+	destroy_rendering_device()
 
-func thread_run(c : Callable, p : Array = [], stop_thread = false):
+func thread_run(c : Callable, p : Array = []):
 	if render_in_separate_thread:
-		if rendering_thread == null:
-			return
 		while rendering_thread_working and is_inside_tree():
 			await get_tree().process_frame
+		if rendering_thread == null or not is_inside_tree():
+			return
 		rendering_thread_working = true
-		while not rendering_mutex.try_lock() and is_inside_tree():
-			await get_tree().process_frame
+		rendering_mutex.lock()
 		rendering_callable = c
 		rendering_parameters = p
-		rendering_thread_running = not stop_thread
+		rendering_thread_running = true
 		rendering_mutex.unlock()
 		rendering_semaphore.post()
-		var running : bool = true
-		var rv
-		while running:
-			while not rendering_mutex.try_lock():
-				if is_inside_tree():
-					await get_tree().process_frame
-			running = rendering_thread_running
-			rv = rendering_return_value
-			rendering_mutex.unlock()
+		while true:
+			if rendering_mutex.try_lock():
+				if not rendering_thread_running:
+					break
+				rendering_mutex.unlock()
+			await get_tree().process_frame
+		var rv = rendering_return_value
+		rendering_mutex.unlock()
+		clear_rendering_task()
 		rendering_thread_working = false
 		await get_tree().process_frame
 		return rv
 	else:
-		return await c.callv(p)
+		var result = await c.callv(p)
+		if rendering_device != null:
+			device_resources.collect(rendering_device)
+		return result
+
+func clear_rendering_task() -> void:
+	rendering_callable = Callable()
+	rendering_parameters = []
+	rendering_return_value = null
 
 func create_rendering_device():
 	rendering_device = RenderingServer.create_local_rendering_device()
 
 func destroy_rendering_device():
-	pass
+	if rendering_device != null:
+		device_resources.collect(rendering_device, true)
+		rendering_device.free()
+		rendering_device = null
 
 func initialize_rendering_thread():
 	if render_in_separate_thread:
@@ -195,11 +209,30 @@ func initialize_rendering_thread():
 		create_rendering_device()
 
 func stop_rendering_thread():
-	if rendering_thread != null:
-		await thread_run(destroy_rendering_device, [])
-		await thread_run(destroy_rendering_device, [], true)
-		rendering_thread.wait_to_finish()
-		rendering_thread = null
+	while rendering_thread_working:
+		await get_tree().process_frame
+	finish_rendering_thread()
+
+func _exit_tree() -> void:
+	# При остановке цикла в обход окна нового кадра уже не будет.
+	finish_rendering_thread()
+
+func finish_rendering_thread() -> void:
+	if not render_in_separate_thread:
+		destroy_rendering_device()
+		return
+	if rendering_thread == null:
+		return
+	# Поток держит мьютекс до конца операции. Пробуждение без задания
+	# завершает цикл и освобождает устройство в создавшем его потоке.
+	rendering_mutex.lock()
+	rendering_thread_running = false
+	rendering_mutex.unlock()
+	rendering_semaphore.post()
+	rendering_thread.wait_to_finish()
+	rendering_thread = null
+	rendering_thread_working = false
+	clear_rendering_task()
 
 func request_rendering_device(user) -> RenderingDevice:
 	while ! renderers_enabled or rendering_device_user != null:

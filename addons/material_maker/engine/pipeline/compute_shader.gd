@@ -22,8 +22,6 @@ class OutputTexture:
 
 var output_textures : Array[OutputTexture]
 
-var shader : RID
-
 var render_time : int = 0
 
 
@@ -269,6 +267,7 @@ func do_render(rd : RenderingDevice, output_textures_rids : Array[RID], size : V
 		outputs_uniform.add_id(outputs_buffer)
 		uniform_set_4 = rd.uniform_set_create([outputs_uniform], shader, 4)
 		rids.add(uniform_set_4)
+		rids.add(outputs_buffer, "outputs_buffer")
 	
 	time("Render")
 	var max_viewport_size = mm_renderer.max_viewport_size
