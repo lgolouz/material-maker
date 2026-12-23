@@ -1,0 +1,8 @@
+/*
+!/.gitignore
+!/.gdignore
+!/README.ru.md
+!/Build-Windows.ps1
+!/Test-Renderer.ps1
+!/Test-Shutdown.ps1
+!/WindowsTools.ps1
