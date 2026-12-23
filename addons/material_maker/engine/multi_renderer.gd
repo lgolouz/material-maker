@@ -120,7 +120,10 @@ func release(renderer : Object) -> void:
 
 # rendering thread
 
-const render_in_separate_thread : bool = true
+# При импорте Godot перезагружает этот @tool-скрипт. Поток может пережить
+# перезагрузку и обратиться к уже сброшенному мьютексу. В редакторе
+# выполняем задания в основном потоке, в приложении используем отдельный.
+var render_in_separate_thread : bool = not Engine.is_editor_hint()
 var rendering_thread : Thread
 var rendering_mutex : Mutex
 var rendering_semaphore : Semaphore
